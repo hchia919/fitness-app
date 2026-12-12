@@ -88,9 +88,10 @@ var Manage = (function () {
 
 
   /* 類別底下的細項管理 */
-  function subsSection(catId) {
+  function subsSection(catId, hideLabel) {
     var subs = Repo.subsOf(catId, true);
-    var h = '<div class="field"><span class="label">細項（記帳時可選，也可以略過）</span>';
+    var h = '<div class="field">' +
+      (hideLabel ? '' : '<span class="label">細項（記帳時可選，也可以略過）</span>');
     h += '<div class="card" style="padding:4px 14px;margin-bottom:0">';
     if (!subs.length) {
       h += '<div class="tiny faint" style="padding:10px 0">還沒有細項。加了之後，記帳選到這個類別時就會出現一排可以點。</div>';
@@ -111,6 +112,112 @@ var Manage = (function () {
       '<input class="input" data-keep="sub-new" id="sub-new" placeholder="新增細項，例：早餐、公車" maxlength="12" style="flex:1">' +
       '<button class="btn sm" data-subadd>新增</button></div>';
     return h + '</div>';
+  }
+
+
+  /* 細項區塊的共用行為，讓「編輯類別」和獨立的「細項」視窗共用一份邏輯。
+     回傳 true 代表這次點擊已經被細項區處理掉了。 */
+  function handleSubClick(t, rootEl, catId, repaint, onChange) {
+    function done() { if (repaint) repaint(); if (onChange) onChange(); }
+
+    if (t.hasAttribute('data-subadd')) {
+      var inp = rootEl.querySelector('#sub-new');
+      if (!Repo.addSub(catId, inp.value)) { UI.toast('先輸入名稱', '✏️'); return true; }
+      inp.value = ''; UI.toast('細項加好了', '🏷️'); done(); return true;
+    }
+    if (t.dataset.subup) { Repo.moveSub(catId, t.dataset.subup, -1); done(); return true; }
+    if (t.dataset.subdn) { Repo.moveSub(catId, t.dataset.subdn, 1); done(); return true; }
+    if (t.dataset.subdel) { confirmDelSub(catId, t.dataset.subdel, done); return true; }
+    return false;
+  }
+
+  function handleSubInput(e, catId) {
+    if (!e.target.dataset.subname) return false;
+    var name = e.target.value.trim();
+    if (name) Repo.updateSub(catId, e.target.dataset.subname, { name: name });
+    return true;
+  }
+
+  function bindSubEnter(rootEl, catId, done) {
+    var ni = rootEl.querySelector('#sub-new');
+    if (!ni) return;
+    ni.onkeydown = function (e) {
+      if (e.key !== 'Enter') return;
+      if (!Repo.addSub(catId, ni.value)) return;
+      ni.value = ''; UI.toast('細項加好了', '🏷️'); if (done) done();
+    };
+  }
+
+  function confirmDelSub(catId, subId, done) {
+    var sb = Repo.sub(catId, subId);
+    var used = Repo.countTxOfSub(subId);
+    UI.confirm({
+      emoji: '🗑', title: '刪除細項「' + U.esc(sb ? sb.name : '') + '」？',
+      text: used ? '已經記下的 <b>' + used + ' 筆</b>不會消失，只會變回只有大類別。' : '',
+      okText: '刪除', danger: true
+    }).then(function (ok) {
+      if (!ok) return;
+      Repo.deleteSub(catId, subId);
+      UI.toast('已刪除', '🗑');
+      if (done) done();
+    });
+  }
+
+  /* 獨立的「細項」視窗：從記帳面板的 ✏️ 直接打開 */
+  function subsSheet(catId, onDone) {
+    var c = Repo.cat(catId);
+    var api = UI.sheet({
+      title: c.emoji + ' ' + U.esc(c.name) + ' 的細項',
+      body: body(), onMount: bind,
+      onClose: function () { if (onDone) onDone(); }
+    });
+    function body() {
+      return '<div class="tiny faint" style="margin:-4px 0 10px">改名字直接在欄位上打就好，會立刻存起來。用不到的按 ✕ 刪掉。</div>' +
+        subsSection(catId, true);
+    }
+    function repaint() {
+      var snap = UI.captureFocus();
+      api.setBody(body()); bind(api); UI.restoreFocus(snap);
+    }
+    function bind(a) {
+      a.el.onclick = function (e) {
+        var t = e.target.closest('button');
+        if (t) handleSubClick(t, a.el, catId, repaint, onDone);
+      };
+      a.el.oninput = function (e) { handleSubInput(e, catId); };
+      bindSubEnter(a.el, catId, repaint);
+    }
+  }
+
+  /* 長按細項膠囊 → 就地改名或刪除 */
+  function subQuickEdit(catId, subId, onDone) {
+    var sb = Repo.sub(catId, subId);
+    if (!sb) return;
+    var used = Repo.countTxOfSub(subId);
+    UI.sheet({
+      center: true, title: '編輯細項',
+      body: '<input class="input" id="sq-name" maxlength="12" value="' + U.esc(sb.name) + '" style="text-align:center;font-size:18px;font-weight:800">' +
+        '<div class="tiny faint" style="margin:8px 0 14px;text-align:center">' +
+        (used ? '已經有 ' + used + ' 筆用這個細項' : '還沒有紀錄用過這個細項') + '</div>' +
+        '<button class="btn primary block" id="sq-ok">儲存</button>' +
+        '<button class="btn danger block" style="margin-top:9px" id="sq-del">🗑 刪除這個細項</button>',
+      onMount: function (a) {
+        var input = a.el.querySelector('#sq-name');
+        input.focus(); input.select();
+        function save() {
+          var name = input.value.trim();
+          if (!name) { UI.toast('先輸入名稱', '✏️'); return; }
+          Repo.updateSub(catId, subId, { name: name });
+          UI.toast('已更新', '✅');
+          a.close(); if (onDone) onDone();
+        }
+        a.el.querySelector('#sq-ok').onclick = save;
+        input.onkeydown = function (e) { if (e.key === 'Enter') save(); };
+        a.el.querySelector('#sq-del').onclick = function () {
+          confirmDelSub(catId, subId, function () { a.close(); if (onDone) onDone(); });
+        };
+      }
+    });
   }
 
   function catForm(id, d, cb) {
@@ -161,14 +268,7 @@ var Manage = (function () {
         if (t.dataset.cemoji) { d.emoji = t.dataset.cemoji; return repaint(); }
         if (t.dataset.ccolor) { d.color = t.dataset.ccolor; return repaint(); }
         if (t.dataset.ctype) { d.type = t.dataset.ctype; return repaint(); }
-        if (t.hasAttribute('data-subadd')) {
-          var inp = a.el.querySelector('#sub-new');
-          if (!Repo.addSub(id, inp.value)) { UI.toast('先輸入名稱', '✏️'); return; }
-          inp.value = ''; UI.toast('細項加好了', '🏷️'); return repaint();
-        }
-        if (t.dataset.subup) { Repo.moveSub(id, t.dataset.subup, -1); return repaint(); }
-        if (t.dataset.subdn) { Repo.moveSub(id, t.dataset.subdn, 1); return repaint(); }
-        if (t.dataset.subdel) return delSub(t.dataset.subdel);
+        if (id && handleSubClick(t, a.el, id, repaint, cb)) return;
         if (t.hasAttribute('data-csave')) return save();
         if (t.hasAttribute('data-cdel')) return remove();
         if (t.hasAttribute('data-cunarch')) { Repo.updateCat(id, { isArchived: false }); a.close(); if (cb) cb(); return; }
@@ -176,33 +276,9 @@ var Manage = (function () {
       a.el.oninput = function (e) {
         var k = e.target.dataset.cf;
         if (k) { d[k] = e.target.value; return; }
-        if (e.target.dataset.subname) {
-          var name = e.target.value.trim();
-          if (name) Repo.updateSub(id, e.target.dataset.subname, { name: name });
-        }
+        if (id) handleSubInput(e, id);
       };
-      var ni = a.el.querySelector('#sub-new');
-      if (ni) ni.onkeydown = function (e) {
-        if (e.key !== 'Enter') return;
-        if (!Repo.addSub(id, ni.value)) return;
-        ni.value = ''; UI.toast('細項加好了', '🏷️'); repaint();
-      };
-    }
-
-    function delSub(subId) {
-      var sb = Repo.sub(id, subId);
-      var used = Repo.countTxOfSub(subId);
-      UI.confirm({
-        emoji: '🗑', title: '刪除細項「' + U.esc(sb ? sb.name : '') + '」？',
-        text: used ? '已經記下的 <b>' + used + ' 筆</b>不會消失，只會變回只有大類別。' : '',
-        okText: '刪除', danger: true
-      }).then(function (ok) {
-        if (!ok) return;
-        Repo.deleteSub(id, subId);
-        UI.toast('已刪除', '🗑');
-        repaint();
-        if (cb) cb();
-      });
+      if (id) bindSubEnter(a.el, id, repaint);
     }
     function save() {
       if (!String(d.name).trim()) { UI.toast('取個名字吧', '✏️'); return; }
@@ -418,6 +494,7 @@ var Manage = (function () {
 
   return {
     categorySheet: categorySheet, newCategorySheet: newCategorySheet,
+    subsSheet: subsSheet, subQuickEdit: subQuickEdit,
     editCategorySheet: editCategorySheet, paymentSheet: paymentSheet, budgetSheet: budgetSheet,
     EMOJIS: EMOJIS, COLORS: COLORS
   };

@@ -400,3 +400,15 @@ textarea.input { resize:none; }
   .sheet { padding-bottom: calc(8px + var(--safe-b)); }
   .subrow { min-height: 34px; }
 }
+
+/* 細項膠囊長按時的回饋，與類別一致 */
+.subrow .chip { -webkit-touch-callout: none; user-select: none; }
+.subrow .chip.pressing { transform: scale(.9); opacity: .7; }
+
+/* 細項列右側固定的操作鈕（＋ 新增、✏️ 管理） */
+.subrow-actions {
+  position: sticky; right: 0; flex: 0 0 auto;
+  display: flex; align-items: center; gap: 6px;
+  padding-left: 14px; margin-left: auto;
+  background: linear-gradient(to right, transparent, var(--bg) 14px);
+}

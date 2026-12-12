@@ -3,7 +3,8 @@
 var Entry = (function () {
   var st = null;   /* 目前編輯狀態 */
   var api = null;
-  var lp = null;   /* 類別長按控制器 */
+  var lp = null;      /* 類別長按控制器 */
+  var lpSub = null;   /* 細項長按控制器 */
 
   function sortedCats(type) {
     var arr = Repo.cats({ type: type });
@@ -40,7 +41,7 @@ var Entry = (function () {
       title: st.editId ? '編輯這筆' : '記一筆',
       body: render(),
       onMount: function (a) { bind(a); attachLongPress(a); fit(a.el); },
-      onClose: function () { st = null; api = null; lp = null; }
+      onClose: function () { st = null; api = null; lp = null; lpSub = null; }
     });
   }
 
@@ -190,7 +191,10 @@ var Entry = (function () {
         return '<button class="chip ' + (sb.id === st.subId ? 'on' : '') + '" data-sub="' + sb.id + '">' +
           U.esc(sb.name) + '</button>';
       }).join('');
-      h += '<button class="chip subadd" data-newsub>＋</button>';
+      /* ＋ 和 ✏️ 釘在右邊，細項再多也不會被捲出畫面 */
+      h += '<div class="subrow-actions">' +
+        '<button class="chip subadd" data-newsub>＋</button>' +
+        '<button class="chip subadd" data-managesubs title="管理細項">✏️</button></div>';
     }
     return h + '</div>';
   }
@@ -274,6 +278,10 @@ var Entry = (function () {
     lp = UI.longPress(a.el, '[data-cat]', function (el) {
       Manage.editCategorySheet(el.dataset.cat, function () { repaint(); });
     });
+    /* 長按細項 → 就地改名或刪除 */
+    lpSub = UI.longPress(a.el, '[data-sub]', function (el) {
+      Manage.subQuickEdit(st.categoryId, el.dataset.sub, function () { repaint(); });
+    });
   }
 
   /* ---------- 事件 ---------- */
@@ -300,10 +308,15 @@ var Entry = (function () {
         st.categoryId = t.dataset.cat; UI.haptic(10); repaint(); return;
       }
       if (t.dataset.sub) {
+        if (lpSub && lpSub.consumed()) return;      /* 長按剛開了編輯視窗，別再選取 */
         st.subId = (st.subId === t.dataset.sub) ? null : t.dataset.sub;  /* 再按一次取消 */
         UI.haptic(8); repaint(); return;
       }
       if (t.hasAttribute('data-newsub')) { newSubSheet(); return; }
+      if (t.hasAttribute('data-managesubs')) {
+        if (st.categoryId) Manage.subsSheet(st.categoryId, repaint);
+        return;
+      }
       if (t.hasAttribute('data-managecats')) { Manage.categorySheet(repaint); return; }
       if (t.hasAttribute('data-newcat')) { Manage.newCategorySheet(st.type, function (id) { st.categoryId = id; repaint(); }); return; }
       if (t.dataset.date) { st.date = t.dataset.date; repaint(); return; }

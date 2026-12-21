@@ -112,8 +112,10 @@ var Stats = (function () {
 
     /* 月支出趨勢（近 6 個月） */
     var tr = Q.monthlyTrend(6, s);
-    h += '<div class="card"><div class="card-h"><span>📉</span><span class="t">近 6 個月支出趨勢</span></div>' +
-      Charts.bars(tr, { height: 92, color: 'var(--lav)', highlightKey: U.period('month', 0, s).from }) + '</div>';
+    h += '<div class="card"><div class="card-h"><span>📉</span><span class="t">近 6 個月支出趨勢</span><span class="spacer"></span>' +
+      '<span class="more" data-act="go-months">月報表 ›</span></div>' +
+      Charts.bars(tr, { height: 92, color: 'var(--lav)', highlightKey: U.period('month', 0, s).from }) +
+      '<button class="btn sm block" style="margin-top:12px" data-act="go-months">📅 打開月報表，12 個月一次比完</button></div>';
 
     /* 付款方式 */
     var bp = Q.byPayment(p, state.type);
@@ -134,7 +136,9 @@ var Stats = (function () {
 
   function topbar() {
     return '<div><h1>統計分析 📊</h1><div class="sub">看清楚錢花去哪裡</div></div>' +
-      '<div class="spacer"></div><button class="iconbtn" data-act="go-list">🔍</button>';
+      '<div class="spacer"></div>' +
+      '<button class="iconbtn" data-act="go-months" title="月報表">📅</button>' +
+      '<button class="iconbtn" data-act="go-list">🔍</button>';
   }
 
   return { render: render, topbar: topbar, getState: getState, setKind: setKind, cur: cur, state: state };

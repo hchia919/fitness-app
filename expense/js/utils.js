@@ -142,6 +142,34 @@ var U = (function () {
     return toISO(new Date(y, m, s));
   }
 
+
+  /* 指定「某一年的第幾個月」的月週期（支援自訂月結日） */
+  function monthPeriodOf(year, mIndex, settings) {
+    settings = settings || {};
+    var startDay = settings.monthStartDay || 1;
+    var s = Math.min(startDay, daysInMonth(year, mIndex));
+    var from = toISO(new Date(year, mIndex, s));
+    var to = addDays(addMonths(from, 1), -1);
+    return {
+      kind: 'month', offset: null, from: from, to: to,
+      label: year + ' 年 ' + (mIndex + 1) + ' 月',
+      shortLabel: (mIndex + 1) + ' 月',
+      year: year, mIndex: mIndex
+    };
+  }
+
+  /* 把「某年某月」換算成統計頁用的 offset（0 = 本月、-1 = 上個月） */
+  function monthOffsetOf(year, mIndex, settings) {
+    var base = fromISO(monthPeriodStart(today(), (settings || {}).monthStartDay || 1));
+    return (year - base.getFullYear()) * 12 + (mIndex - base.getMonth());
+  }
+
+  /* 今天所在的月週期是哪一年、哪個月 */
+  function currentMonthCursor(settings) {
+    var d = fromISO(monthPeriodStart(today(), (settings || {}).monthStartDay || 1));
+    return { year: d.getFullYear(), mIndex: d.getMonth() };
+  }
+
   function inRange(iso, from, to) { return iso >= from && iso <= to; }
 
   /* 期間內剩餘天數（含今天） */
@@ -163,6 +191,7 @@ var U = (function () {
     fmtDate: fmtDate, fmtDateFull: fmtDateFull, fmtDayHeader: fmtDayHeader, relDay: relDay,
     money: money, moneyR: moneyR, shortMoney: shortMoney, pct: pct, esc: esc, clamp: clamp, tint: tint,
     period: period, monthPeriodStart: monthPeriodStart, inRange: inRange, daysLeftIn: daysLeftIn,
+    monthPeriodOf: monthPeriodOf, monthOffsetOf: monthOffsetOf, currentMonthCursor: currentMonthCursor,
     debounce: debounce
   };
 })();

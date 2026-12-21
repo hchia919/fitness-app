@@ -7,6 +7,7 @@ var ASSETS = [
   './js/insights.js', './js/charts.js', './js/ui.js', './js/app.js',
   './js/views/entry.js', './js/views/home.js', './js/views/stats.js',
   './js/views/recurring.js', './js/views/list.js', './js/views/catdetail.js',
+  './js/views/months.js',
   './js/views/manage.js', './js/views/achieve.js', './js/views/me.js'
 ];
 

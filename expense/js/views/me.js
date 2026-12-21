@@ -30,6 +30,7 @@ var Me = (function () {
       '</div>';
 
     h += '<div class="label" style="margin:16px 2px 6px">回顧與分析</div><div class="menu">' +
+      mrow('📅', '月報表', '每個月攤開比較', 'go-months') +
       mrow('📮', '上個月回顧', '', 'go-review') +
       mrow('📊', '統計分析', '', 'go-stats') +
       '</div>';

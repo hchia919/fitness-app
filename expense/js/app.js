@@ -8,7 +8,8 @@ var App = (function () {
     recur: { render: function () { return Recur.render(); },     topbar: function () { return Recur.topbar(); } },
     me:    { render: function () { return Me.render(); },        topbar: function () { return Me.topbar(); } },
     list:  { render: function () { return TxList.render(); },    topbar: function () { return TxList.topbar(); } },
-    cat:   { render: function () { return CatDetail.render(); }, topbar: function () { return CatDetail.topbar(); } }
+    cat:   { render: function () { return CatDetail.render(); }, topbar: function () { return CatDetail.topbar(); } },
+    months:{ render: function () { return Months.render(); },    topbar: function () { return Months.topbar(); } }
   };
 
   /* ---------- 路由 ---------- */
@@ -52,6 +53,7 @@ var App = (function () {
       var n = tabs[i].dataset.route;
       var on = n === route.name ||
         (route.name === 'cat' && n === 'stats') ||
+        (route.name === 'months' && n === 'stats') ||
         (route.name === 'list' && n === 'home');
       tabs[i].classList.toggle('on', !!on);
     }
@@ -61,6 +63,11 @@ var App = (function () {
   var ACTIONS = {
     'go-home':  function () { go('home'); },
     'go-stats': function () { go('stats'); },
+    'go-months': function () { go('months'); },
+    'month-stats': function (d) {
+      Months.openMonthInStats(parseInt(d.y, 10), parseInt(d.i, 10));
+      go('stats');
+    },
     'go-recur': function () { go('recur'); },
     'go-me':    function () { go('me'); },
     'go-list':  function () { go('list'); },
@@ -126,6 +133,8 @@ var App = (function () {
       if (!el) return;
       var act = el.dataset.act;
       if (ACTIONS[act]) { ACTIONS[act](el.dataset, el); return; }
+      /* 月報表的年份／類別／展開 */
+      if (Months.handle(act, el.dataset.k, el)) { rerender(); return; }
       /* 交易列表的搜尋／篩選動作 */
       if (TxList.handle(act, el.dataset.k, el)) { rerender(); return; }
     });

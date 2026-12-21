@@ -167,6 +167,59 @@ var Q = (function () {
     return { rows: rows, total: total };
   }
 
+  /* 一整年 12 個月的彙總。
+     categoryId 有給就只看那個類別，否則看全部收支。 */
+  function yearMonths(year, settings, categoryId) {
+    var all = Repo.txs();
+    var firstDate = all.length ? all.map(function (t) { return t.date; }).sort()[0] : null;
+    var cur = U.currentMonthCursor(settings);
+    var rows = [];
+    for (var m = 0; m < 12; m++) {
+      var p = U.monthPeriodOf(year, m, settings);
+      var items = all.filter(function (t) {
+        if (t.date < p.from || t.date > p.to) return false;
+        return !categoryId || t.categoryId === categoryId;
+      });
+      var expense = 0, income = 0;
+      items.forEach(function (t) { if (t.type === 'income') income += t.amount; else expense += t.amount; });
+      var isFuture = (year > cur.year) || (year === cur.year && m > cur.mIndex);
+      rows.push({
+        year: year, mIndex: m, period: p,
+        expense: expense, income: income, net: income - expense,
+        count: items.length,
+        isCurrent: year === cur.year && m === cur.mIndex,
+        isFuture: isFuture,
+        /* 還沒開始記帳的月份不算「花 0 元」，是「沒有資料」 */
+        noData: isFuture || !items.length && (!firstDate || p.to < firstDate)
+      });
+    }
+    return rows;
+  }
+
+  /* 某個月的類別排行，附上與上個月的差額 */
+  function monthCategoryDiff(year, mIndex, settings, type) {
+    var p = U.monthPeriodOf(year, mIndex, settings);
+    var prevY = mIndex === 0 ? year - 1 : year;
+    var prevM = mIndex === 0 ? 11 : mIndex - 1;
+    var prev = U.monthPeriodOf(prevY, prevM, settings);
+    var curRows = byCategory(p, type || 'expense').rows;
+    var prevRows = byCategory(prev, type || 'expense').rows;
+    var pm = {};
+    prevRows.forEach(function (x) { pm[x.categoryId] = x.amount; });
+    curRows.forEach(function (x) {
+      x.prev = pm[x.categoryId] == null ? null : pm[x.categoryId];
+      x.diff = x.prev == null ? null : x.amount - x.prev;
+    });
+    /* 上個月有、這個月完全沒有的類別，也要看得到 */
+    var gone = prevRows.filter(function (x) {
+      return !curRows.some(function (y) { return y.categoryId === x.categoryId; });
+    }).map(function (x) {
+      return { categoryId: x.categoryId, name: x.name, emoji: x.emoji, color: x.color,
+        amount: 0, count: 0, pct: 0, prev: x.amount, diff: -x.amount };
+    });
+    return { rows: curRows, gone: gone, hasPrev: prevRows.length > 0 };
+  }
+
   /* 搜尋 + 篩選 */
   function search(f) {
     f = f || {};
@@ -245,6 +298,7 @@ var Q = (function () {
     list: list, sum: sum, totals: totals, dayTotal: dayTotal,
     byCategory: byCategory, byPayment: byPayment, bySubcategory: bySubcategory,
     dailySeries: dailySeries, barSeries: barSeries, monthlyTrend: monthlyTrend,
+    yearMonths: yearMonths, monthCategoryDiff: monthCategoryDiff,
     cumulative: cumulative, topDay: topDay, topTx: topTx,
     search: search, groupByDay: groupByDay, quickCombos: quickCombos
   };

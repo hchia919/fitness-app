@@ -22,16 +22,19 @@ var Entry = (function () {
     st = {
       editId: tx ? tx.id : null,
       type: tx ? tx.type : (opts.type || 'expense'),
-      buf: tx ? String(tx.amount) : '',
+      buf: tx ? String(FX.isForeign(tx.currency) && tx.origAmount != null ? tx.origAmount : tx.amount) : '',
       acc: [],
       categoryId: tx ? tx.categoryId : (opts.categoryId || null),
       subId: tx ? (tx.subId || null) : (opts.subId || null),
       paymentMethodId: tx ? tx.paymentMethodId : (opts.paymentMethodId || Repo.settings().lastPaymentId),
       date: tx ? tx.date : (opts.date || U.today()),
       note: tx ? tx.note : (opts.note || ''),
-      showMore: !!(tx && (tx.note || tx.date !== U.today())),
-      recurringId: tx ? tx.recurringId : null
+      showMore: !!(tx && (tx.note || tx.date !== U.today() || FX.isForeign(tx.currency))),
+      recurringId: tx ? tx.recurringId : null,
+      currency: tx ? (FX.isForeign(tx.currency) ? tx.currency : 'TWD') : FX.defaultCurrency(),
+      rate: 1
     };
+    st.rate = (tx && FX.isForeign(tx.currency) && tx.fxRate > 0) ? tx.fxRate : FX.rate(st.currency);
     if (!st.categoryId) {
       cats = sortedCats(st.type);
       st.categoryId = cats.length ? cats[0].id : null;
@@ -49,6 +52,14 @@ var Entry = (function () {
   function value() {
     var s = st.acc.reduce(function (a, x) { return a + x; }, 0);
     return s + (st.buf === '' ? 0 : (parseFloat(st.buf) || 0));
+  }
+  /* 換成台幣後的金額（台幣交易就是原值） */
+  function twdValue() {
+    return FX.isForeign(st.currency) ? FX.toTWD(value(), st.rate) : value();
+  }
+  function fxLine() {
+    if (!FX.isForeign(st.currency)) return '';
+    return '≈ ' + U.money(twdValue()) + ' 台幣（1 ' + st.currency + ' = ' + st.rate + '）';
   }
   function exprText() {
     if (!st.acc.length) return '';
@@ -90,6 +101,8 @@ var Entry = (function () {
       d.classList.toggle('zero', !v);
     }
     if (e) e.textContent = exprText();
+    var fl = api.el.querySelector('[data-fxline]');
+    if (fl) fl.textContent = fxLine();
     if (go) go.disabled = !(v > 0) || !st.categoryId;
   }
 
@@ -120,9 +133,11 @@ var Entry = (function () {
       '<button data-type="income" class="' + (st.type === 'income' ? 'on' : '') + '">收入</button></div>';
 
     /* 金額 */
-    h += '<div class="amount-display"><span class="cur">$</span>' +
+    var foreign = FX.isForeign(st.currency);
+    h += '<div class="amount-display"><span class="cur">' + (foreign ? FX.info(st.currency).flag + ' ' + st.currency : '$') + '</span>' +
       '<span class="v num ' + (v ? '' : 'zero') + '" data-amt>' + U.money(v, { bare: true }) + '</span></div>' +
-      '<div class="amount-expr num" data-expr>' + exprText() + '</div>';
+      '<div class="amount-expr num" data-expr>' + exprText() + '</div>' +
+      (foreign ? '<div class="amount-expr num" data-fxline style="color:var(--text-2)">' + fxLine() + '</div>' : '');
 
     /* 類別 */
     h += '<div class="catgrid" style="margin:8px 0 2px;max-height:172px;overflow-y:auto;scroll-snap-type:y proximity">' +
@@ -148,6 +163,18 @@ var Entry = (function () {
         pays.map(function (p) {
           return '<button class="chip ' + (p.id === st.paymentMethodId ? 'on' : '') + '" data-pay="' + p.id + '">' + p.emoji + ' ' + U.esc(p.name) + '</button>';
         }).join('') + '</div>' +
+        '<div class="chips" style="margin-bottom:7px;align-items:center">' +
+        '<select class="chip" data-cur style="padding:5px 10px">' +
+        FX.LIST.map(function (c) {
+          return '<option value="' + c.code + '"' + (c.code === st.currency ? ' selected' : '') + '>' +
+            c.flag + ' ' + c.code + ' ' + c.name + '</option>';
+        }).join('') + '</select>' +
+        (FX.isForeign(st.currency)
+          ? '<span class="tiny faint">1 ' + st.currency + ' =</span>' +
+            '<input class="chip" data-rate data-keep="entry-rate" type="number" inputmode="decimal" step="any" min="0" value="' + st.rate + '" style="width:92px;padding:5px 10px">' +
+            '<span class="tiny faint">台幣' + (FX.rateIsSaved(st.currency) ? '' : '（預估，請改成實際匯率）') + '</span>'
+          : '') +
+        '</div>' +
         '<input class="input" data-note data-keep="entry-note" placeholder="備註（例：星巴克、小七早餐）" value="' + U.esc(st.note) + '">' +
         '</div>';
     }
@@ -159,7 +186,8 @@ var Entry = (function () {
     h += subRow();
 
     h += '<button class="chip" data-toggle-more style="width:100%;text-align:center;margin:3px 0 0;background:transparent;color:var(--text-3)">' +
-      (st.showMore ? '收合 ▴' : U.fmtDate(st.date) + ' · ' + Repo.pay(st.paymentMethodId).name + (st.note ? ' · ' + U.esc(st.note) : '') + '  ▾') + '</button>';
+      (st.showMore ? '收合 ▴' : U.fmtDate(st.date) + ' · ' + Repo.pay(st.paymentMethodId).name +
+        (FX.isForeign(st.currency) ? ' · ' + st.currency : '') + (st.note ? ' · ' + U.esc(st.note) : '') + '  ▾') + '</button>';
 
     /* 數字鍵盤固定在下方，永遠看得到「完成」 */
     h += '<div class="keypad">' +
@@ -335,6 +363,17 @@ var Entry = (function () {
     };
     var note = root.querySelector('[data-note]');
     if (note) note.oninput = function () { st.note = note.value; };
+    var cur = root.querySelector('[data-cur]');
+    if (cur) cur.onchange = function () {
+      st.currency = cur.value;
+      st.rate = FX.rate(st.currency);
+      repaint();
+    };
+    var rt = root.querySelector('[data-rate]');
+    if (rt) rt.oninput = function () {
+      var r = parseFloat(rt.value);
+      if (r > 0) { st.rate = r; paintAmount(); }
+    };
     var dp = root.querySelector('[data-datepick]');
     if (dp) dp.onchange = function () { if (dp.value) { st.date = dp.value; repaint(); } };
   }
@@ -351,13 +390,22 @@ var Entry = (function () {
   }
 
   function save(btn) {
-    var v = value();
-    if (!(v > 0)) { UI.toast('先輸入金額喔', '✏️'); return; }
+    var orig = value();
+    if (!(orig > 0)) { UI.toast('先輸入金額喔', '✏️'); return; }
     if (!st.categoryId) { UI.toast('選一個類別', '🏷️'); return; }
+    var foreign = FX.isForeign(st.currency);
+    if (foreign && !(st.rate > 0)) { UI.toast('匯率要大於 0', '💱'); return; }
+    var v = twdValue();
+    if (!(v > 0)) { UI.toast('換成台幣不到 1 元，檢查一下匯率', '💱'); return; }
     var payload = {
       type: st.type, amount: v, categoryId: st.categoryId, subId: st.subId,
-      paymentMethodId: st.paymentMethodId, date: st.date, note: st.note
+      paymentMethodId: st.paymentMethodId, date: st.date, note: st.note,
+      currency: st.currency,
+      origAmount: foreign ? orig : null,
+      fxRate: foreign ? st.rate : null
     };
+    if (foreign) FX.setRate(st.currency, st.rate);
+    if (!st.editId) FX.rememberCurrency(st.currency);
     if (st.editId) {
       Repo.updateTx(st.editId, payload);
       UI.toast('已更新', '✅');

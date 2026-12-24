@@ -42,7 +42,7 @@ var Me = (function () {
       }).join('') + '</div></div>';
 
     h += '<div class="label" style="margin:16px 2px 6px">資料備份（重要）</div><div class="menu">' +
-      mrow('📤', '匯出備份（JSON）', '', 'export-json') +
+      mrow('📤', '匯出備份（JSON）', backupAgeText(), 'export-json') +
       mrow('📊', '匯出報表（CSV）', '', 'export-csv') +
       mrow('📥', '匯入備份', '', 'import-json') +
       mrow('🧹', '清除所有資料', '', 'wipe') +
@@ -51,6 +51,40 @@ var Me = (function () {
     h += '<div class="insight"><span class="e">🔒</span><span>所有資料只存在<b>這台裝置的瀏覽器</b>裡，不會上傳到任何伺服器。<b>換手機或清除瀏覽器資料前，記得先匯出備份。</b></span></div>';
     h += '<div class="tiny faint" style="text-align:center;padding:10px 0 6px">記帳小豬 · 純本機 PWA · 可加入主畫面離線使用</div>';
     return h;
+  }
+
+  /* 上次備份是多久以前（給「我的」和首頁提醒用） */
+  function backupAgeDays() {
+    var at = Repo.settings().lastBackupAt;
+    if (!at) return null;
+    var d = new Date(at);
+    if (isNaN(d.getTime())) return null;
+    return Math.max(0, U.diffDays(U.toISO(d), U.today()));
+  }
+  function backupAgeText() {
+    var n = backupAgeDays();
+    if (n == null) return '還沒備份過';
+    return n === 0 ? '今天備份過' : '上次 ' + n + ' 天前';
+  }
+  /* 首頁要不要提醒備份：有資料、超過 7 天（或從沒備份）、沒有按過「稍後」 */
+  var REMIND_DAYS = 7;
+  function backupDue() {
+    var s = Repo.settings();
+    if (Repo.txs().length < 1) return false;
+    if (s.backupSnoozeUntil && U.today() < s.backupSnoozeUntil) return false;
+    var n = backupAgeDays();
+    return n == null || n >= REMIND_DAYS;
+  }
+  function snoozeBackup() {
+    Store.mutate(function (s) { s.settings.backupSnoozeUntil = U.addDays(U.today(), 3); });
+    UI.toast('好，3 天後再提醒你', '⏰');
+  }
+  function markBackedUp() {
+    Store.mutate(function (s) {
+      s.settings.lastBackupAt = new Date().toISOString();
+      s.settings.backupSnoozeUntil = null;
+    });
+    Store.flush();
   }
 
   function mrow(e, n, v, act) {
@@ -120,19 +154,42 @@ var Me = (function () {
     });
   }
 
+  /* iPhone 主畫面 App 用分享選單最順：可以「儲存到檔案」、傳 LINE、寄 Email。
+     不支援分享檔案的瀏覽器才退回一般下載。                                  */
   function exportJSON() {
     var data = JSON.parse(JSON.stringify(Store.get()));
     delete data._newAchievements;
-    download('moneybuddy-backup-' + U.today() + '.json', JSON.stringify(data, null, 2));
+    var name = 'moneybuddy-backup-' + U.today() + '.json';
+    var text = JSON.stringify(data, null, 2);
+    var file = null;
+    try { file = new File([text], name, { type: 'application/json' }); } catch (e) { file = null; }
+    if (file && navigator.canShare && navigator.share) {
+      var can = false;
+      try { can = navigator.canShare({ files: [file] }); } catch (e) { can = false; }
+      if (can) {
+        navigator.share({ files: [file], title: '記帳小豬備份 ' + U.today() }).then(function () {
+          markBackedUp();
+          UI.toast('備份好了（' + data.transactions.length + ' 筆）', '📤');
+        }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;   /* 自己按取消 */
+          download(name, text);
+          markBackedUp();
+        });
+        return;
+      }
+    }
+    download(name, text);
+    markBackedUp();
   }
 
   function exportCSV() {
-    var rows = [['日期', '收支', '金額', '類別', '細項', '付款方式', '備註', '來自週期']];
+    var rows = [['日期', '收支', '金額', '類別', '細項', '付款方式', '備註', '來自週期', '原幣', '原幣金額', '匯率']];
     Repo.txs().slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (t) {
       rows.push([
         t.date, t.type === 'income' ? '收入' : '支出', t.amount,
         Repo.cat(t.categoryId).name, Repo.subName(t), Repo.pay(t.paymentMethodId).name,
-        t.note || '', t.recurringId ? '是' : ''
+        t.note || '', t.recurringId ? '是' : '',
+        t.currency || '', t.origAmount != null ? t.origAmount : '', t.fxRate || ''
       ]);
     });
     var csv = '﻿' + rows.map(function (r) {
@@ -195,6 +252,7 @@ var Me = (function () {
 
   return {
     render: render, topbar: topbar, monthStartSheet: monthStartSheet, weekStartSheet: weekStartSheet,
-    exportJSON: exportJSON, exportCSV: exportCSV, importJSON: importJSON, wipe: wipe
+    exportJSON: exportJSON, exportCSV: exportCSV, importJSON: importJSON, wipe: wipe,
+    backupDue: backupDue, backupAgeDays: backupAgeDays, snoozeBackup: snoozeBackup
   };
 })();

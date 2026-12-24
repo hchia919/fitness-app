@@ -122,6 +122,7 @@ var App = (function () {
     'set-monthstart': function () { Me.monthStartSheet(); },
     'set-weekstart':  function () { Me.weekStartSheet(); },
     'export-json':    function () { Me.exportJSON(); },
+    'backup-snooze':  function () { Me.snoozeBackup(); },
     'export-csv':     function () { Me.exportCSV(); },
     'import-json':    function () { Me.importJSON(); },
     'wipe':           function () { Me.wipe(); }
@@ -162,7 +163,10 @@ var App = (function () {
     });
 
     /* 回到前景時重新檢查到期／換日 */
+    /* 切到背景或關掉 App 時立刻存檔，不等 0.12 秒的延遲 */
+    window.addEventListener('pagehide', function () { Store.flush(); });
     document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') { Store.flush(); return; }
       if (document.visibilityState === 'visible') {
         Repo.refreshStreakNow();
         Repo.processAutoPost();
@@ -222,6 +226,10 @@ var App = (function () {
     App._day = U.today();
 
     /* PWA */
+    /* 請瀏覽器把資料標成「重要，不要自動清掉」（不支援的瀏覽器會略過） */
+    try {
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+    } catch (e) { /* 略過 */ }
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
       navigator.serviceWorker.register('sw.js').catch(function () {});
     }

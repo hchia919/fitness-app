@@ -32,6 +32,19 @@ var Home = (function () {
       '<div class="hero-note"><span>' + line.e + '</span><span>' + U.esc(line.text) + '</span></div>' +
       '</div>';
 
+    /* ── 備份提醒：資料只在這支手機，太久沒備份就提醒 ── */
+    if (Me.backupDue()) {
+      var bd = Me.backupAgeDays();
+      h += '<div class="due" style="border-left-color:var(--yellow)">' +
+        '<div class="top"><div class="tx-ava ava" style="width:40px;height:40px;border-radius:13px;display:grid;place-items:center;font-size:19px;background:var(--bg-soft)">💾</div>' +
+        '<div style="flex:1"><div class="b">' + (bd == null ? '還沒備份過喔' : '上次備份是 ' + bd + ' 天前') + '</div>' +
+        '<div class="tiny faint">資料只存在這支手機，按一下存到「檔案」或 LINE</div></div></div>' +
+        '<div class="acts">' +
+        '<button class="btn sm primary" data-act="export-json">📤 現在備份</button>' +
+        '<button class="btn sm ghost" style="background:var(--bg-soft)" data-act="backup-snooze">稍後</button>' +
+        '</div></div>';
+    }
+
     /* ── 到期的固定收支（可一鍵補上） ── */
     var dues = Repo.dueList();
     if (dues.length) {
@@ -127,7 +140,8 @@ var Home = (function () {
       '<span class="ava" style="background:' + U.tint(c.color, .16) + '">' + c.emoji + '</span>' +
       '<span class="mid"><span class="n" style="display:block">' + U.esc(t.note || sub || c.name) + '</span>' +
       '<span class="s">' + U.fmtDayHeader(t.date) + ' · ' + c.name + (sub ? ' › ' + U.esc(sub) : '') +
-      ' · ' + p.emoji + p.name + (t.recurringId ? ' · 🔁' : '') + '</span></span>' +
+      ' · ' + p.emoji + p.name + (t.recurringId ? ' · 🔁' : '') +
+      (FX.origLabel(t) ? ' · ' + U.esc(FX.origLabel(t)) : '') + '</span></span>' +
       '<span class="amt num ' + (t.type === 'income' ? 'pos' : '') + '">' +
       (t.type === 'income' ? '+' : '−') + U.money(t.amount) + '</span></button>';
   }

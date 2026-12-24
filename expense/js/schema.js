@@ -96,7 +96,12 @@ var Schema = (function () {
         streak: { count: 0, best: 0, lastDate: null },
         achievements: [],
         lastReviewMonth: null,
-        onboarded: false
+        onboarded: false,
+        lastBackupAt: null,      /* 上次匯出備份的時間 */
+        backupSnoozeUntil: null, /* 備份提醒按「稍後」到這天前不再提醒 */
+        fxRates: {},             /* 記住的匯率 { USD: 32.1 } 1 外幣 = 多少台幣 */
+        lastCurrency: 'TWD',
+        lastCurrencyAt: null
       }
     };
   }

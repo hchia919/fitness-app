@@ -1,9 +1,9 @@
 /* Service Worker：網路優先，離線時用快取（改版後不會卡在舊版） */
-var CACHE = 'moneybuddy-v1';
+var CACHE = 'moneybuddy-v2';
 var ASSETS = [
   './', './index.html', './manifest.webmanifest', './icon.svg',
   './css/tokens.css', './css/base.css', './css/components.css', './css/views.css',
-  './js/utils.js', './js/schema.js', './js/store.js', './js/repo.js', './js/query.js',
+  './js/utils.js', './js/schema.js', './js/store.js', './js/repo.js', './js/fx.js', './js/query.js',
   './js/insights.js', './js/charts.js', './js/ui.js', './js/app.js',
   './js/views/entry.js', './js/views/home.js', './js/views/stats.js',
   './js/views/recurring.js', './js/views/list.js', './js/views/catdetail.js',

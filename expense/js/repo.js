@@ -40,6 +40,12 @@ var Repo = (function () {
       recurringId: t.recurringId || null,
       createdAt: now, updatedAt: now
     };
+    /* 外幣：amount 仍是台幣，另存原幣與匯率（台幣交易不加這些欄位） */
+    if (t.currency && t.currency !== 'TWD' && Number(t.origAmount) > 0) {
+      tx.currency = t.currency;
+      tx.origAmount = Math.round(Number(t.origAmount) * 100) / 100;
+      tx.fxRate = Number(t.fxRate) || null;
+    }
     Store.mutate(function (s) {
       s.transactions.push(tx);
       var c = s.categories.filter(function (x) { return x.id === tx.categoryId; })[0];
@@ -63,6 +69,9 @@ var Repo = (function () {
       if (!t) return;
       if (patch.amount != null) patch.amount = Math.round(Number(patch.amount) * 100) / 100;
       Object.assign(t, patch, { updatedAt: new Date().toISOString() });
+      if (!t.currency || t.currency === 'TWD') {   /* 改回台幣就清掉外幣欄位 */
+        delete t.currency; delete t.origAmount; delete t.fxRate;
+      }
       if (t.subId) {                       /* 細項必須屬於目前的類別 */
         var cc = s.categories.filter(function (x) { return x.id === t.categoryId; })[0];
         var ok = cc && (cc.subs || []).some(function (x) { return x.id === t.subId; });

@@ -234,7 +234,8 @@ var Q = (function () {
       if (f.max != null && f.max !== '' && t.amount > Number(f.max)) return false;
       if (kw) {
         var c = Repo.cat(t.categoryId), pm = Repo.pay(t.paymentMethodId);
-        var hay = (t.note + ' ' + c.name + ' ' + Repo.subName(t) + ' ' + pm.name + ' ' + t.amount + ' ' + t.date).toLowerCase();
+        var hay = (t.note + ' ' + c.name + ' ' + Repo.subName(t) + ' ' + pm.name + ' ' + t.amount + ' ' + t.date +
+          (t.currency ? ' ' + t.currency + ' ' + FX.info(t.currency).name + ' ' + t.origAmount : '')).toLowerCase();
         if (hay.indexOf(kw) < 0) return false;
       }
       return true;
@@ -267,6 +268,7 @@ var Q = (function () {
     var map = {};
     Repo.txs().forEach(function (t) {
       if (t.date < since || t.recurringId) return;
+      if (t.currency && t.currency !== 'TWD') return;   /* 外幣交易不當常用組合 */
       if (type && t.type !== type) return;
       var k = t.type + '|' + t.categoryId + '|' + (t.subId || '') + '|' + (t.note || '').trim();
       if (!map[k]) map[k] = { count: 0, amounts: {}, last: t };

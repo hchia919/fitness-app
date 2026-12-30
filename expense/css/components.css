@@ -412,3 +412,29 @@ textarea.input { resize:none; }
   padding-left: 14px; margin-left: auto;
   background: linear-gradient(to right, transparent, var(--bg) 14px);
 }
+
+/* ── 記一筆：付款方式固定在鍵盤上方，全部攤開 ───────────── */
+.payrow { display: grid; gap: 6px; margin-top: 6px; }
+.paycell {
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: 38px; padding: 4px 4px; border-radius: 12px;
+  background: var(--bg-soft); color: var(--text-2);
+  border: 1.5px solid transparent; font-size: 12.5px; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: background .15s var(--ease), border-color .15s var(--ease);
+}
+.paycell .e { font-size: 15px; flex: 0 0 auto; }
+.paycell .n { overflow: hidden; text-overflow: ellipsis; }
+.paycell.on { background: var(--primary-soft); color: var(--primary-2); border-color: var(--primary); }
+.paycell:active { transform: scale(.95); }
+/* 窄螢幕：名稱放到圖示下面，五個也排得下 */
+@media (max-width: 400px) {
+  .paycell { flex-direction: column; gap: 1px; min-height: 44px; font-size: 11px; padding: 3px 2px; }
+  .paycell .e { font-size: 16px; }
+}
+@media (max-height: 740px) {
+  .paycell { min-height: 36px; }
+}
+/* 記一筆面板內點擊不要觸發雙擊放大、也不要有灰色閃一下 */
+.flexsheet button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }

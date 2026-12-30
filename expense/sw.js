@@ -1,5 +1,5 @@
 /* Service Worker：網路優先，離線時用快取（改版後不會卡在舊版） */
-var CACHE = 'moneybuddy-v2';
+var CACHE = 'moneybuddy-v3';
 var ASSETS = [
   './', './index.html', './manifest.webmanifest', './icon.svg',
   './css/tokens.css', './css/base.css', './css/components.css', './css/views.css',

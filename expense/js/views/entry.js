@@ -35,6 +35,7 @@ var Entry = (function () {
       rate: 1
     };
     st.rate = (tx && FX.isForeign(tx.currency) && tx.fxRate > 0) ? tx.fxRate : FX.rate(st.currency);
+    st._initial = snapshot();
     if (!st.categoryId) {
       cats = sortedCats(st.type);
       st.categoryId = cats.length ? cats[0].id : null;
@@ -44,8 +45,22 @@ var Entry = (function () {
       title: st.editId ? '編輯這筆' : '記一筆',
       body: render(),
       onMount: function (a) { bind(a); attachLongPress(a); fit(a.el); },
-      onClose: function () { st = null; api = null; lp = null; lpSub = null; }
+      onClose: function () { st = null; api = null; lp = null; lpSub = null; },
+      confirmClose: isDirty,
+      confirmTitle: tx ? '修改還沒存，要放棄嗎？' : '這筆還沒存，要放棄嗎？',
+      confirmText: '按「繼續記」回去，剛剛輸入的都還在。'
     });
+  }
+
+  /* 有沒有填到一半：新增時有輸入金額或備註、編輯時有改過任何東西 */
+  function snapshot() {
+    return JSON.stringify([st.type, st.buf, st.acc, st.categoryId, st.subId, st.paymentMethodId,
+      st.date, st.note, st.currency, st.rate]);
+  }
+  function isDirty() {
+    if (!st) return false;
+    if (st.editId) return snapshot() !== st._initial;
+    return value() > 0 || !!(st.note && st.note.trim());
   }
 
   /* ---------- 金額計算 ---------- */
@@ -159,10 +174,6 @@ var Entry = (function () {
         '<button class="chip ' + (st.date === U.addDays(U.today(), -2) ? 'on' : '') + '" data-date="' + U.addDays(U.today(), -2) + '">前天</button>' +
         '<input class="chip" type="date" data-datepick value="' + st.date + '" style="padding:5px 10px">' +
         '</div>' +
-        '<div class="chips" style="margin-bottom:7px">' +
-        pays.map(function (p) {
-          return '<button class="chip ' + (p.id === st.paymentMethodId ? 'on' : '') + '" data-pay="' + p.id + '">' + p.emoji + ' ' + U.esc(p.name) + '</button>';
-        }).join('') + '</div>' +
         '<div class="chips" style="margin-bottom:7px;align-items:center">' +
         '<select class="chip" data-cur style="padding:5px 10px">' +
         FX.LIST.map(function (c) {
@@ -185,9 +196,12 @@ var Entry = (function () {
     /* 細項（可略過）：選了類別之後才有意義，一次觸碰就選好 */
     h += subRow();
 
+    /* 付款方式：固定在鍵盤上方，全部攤開，一眼看到、點一下就選好 */
+    h += payRow(pays);
+
     h += '<button class="chip" data-toggle-more style="width:100%;text-align:center;margin:3px 0 0;background:transparent;color:var(--text-3)">' +
-      (st.showMore ? '收合 ▴' : U.fmtDate(st.date) + ' · ' + Repo.pay(st.paymentMethodId).name +
-        (FX.isForeign(st.currency) ? ' · ' + st.currency : '') + (st.note ? ' · ' + U.esc(st.note) : '') + '  ▾') + '</button>';
+      (st.showMore ? '收合 ▴' : '📅 ' + U.fmtDate(st.date) +
+        (FX.isForeign(st.currency) ? ' · ' + st.currency : '') + ' · ' + (st.note ? U.esc(st.note) : '日期、備註、幣別') + '  ▾') + '</button>';
 
     /* 數字鍵盤固定在下方，永遠看得到「完成」 */
     h += '<div class="keypad">' +
@@ -202,6 +216,19 @@ var Entry = (function () {
       h += '<button class="btn danger block" style="margin-top:10px" data-del>🗑 刪除這筆</button>';
     }
     return h + '</div>';
+  }
+  function payRow(pays) {
+    /* 編輯舊紀錄時，原本用的付款方式若已封存，也要看得到 */
+    if (st.paymentMethodId && !pays.some(function (p) { return p.id === st.paymentMethodId; })) {
+      var cur = Repo.pays(true).filter(function (p) { return p.id === st.paymentMethodId; })[0];
+      if (cur) pays = pays.concat([cur]);
+    }
+    var cols = Math.min(5, Math.max(3, pays.length));
+    return '<div class="payrow" style="grid-template-columns:repeat(' + cols + ',1fr)">' +
+      pays.map(function (p) {
+        return '<button class="paycell' + (p.id === st.paymentMethodId ? ' on' : '') + '" data-pay="' + p.id + '">' +
+          '<span class="e">' + p.emoji + '</span><span class="n">' + U.esc(p.name) + '</span></button>';
+      }).join('') + '</div>';
   }
   function key(k) { return '<button class="key num" data-k="' + k + '">' + k + '</button>'; }
   function opKey(k, label) { return '<button class="key op" data-k="' + k + '">' + label + '</button>'; }
@@ -263,10 +290,31 @@ var Entry = (function () {
     }
     if (st.subId && !Repo.sub(st.categoryId, st.subId)) st.subId = null;
     var snap = UI.captureFocus();
+    var pos = scrollPos();
     api.setBody(render());
     bind(api);
     fit();
+    restoreScroll(pos);
     UI.restoreFocus(snap);
+  }
+
+  /* 重畫時記住每一塊捲到哪裡，點完不會整個跳回最上面 */
+  var SCROLLERS = ['.entry-scroll', '.catgrid', '.subrow', '.payrow', '.quick'];
+  function scrollPos() {
+    var r = {};
+    if (!api) return r;
+    SCROLLERS.forEach(function (sel) {
+      var el = api.el.querySelector(sel);
+      if (el) r[sel] = [el.scrollTop, el.scrollLeft];
+    });
+    return r;
+  }
+  function restoreScroll(r) {
+    if (!api) return;
+    Object.keys(r).forEach(function (sel) {
+      var el = api.el.querySelector(sel);
+      if (el) { el.scrollTop = r[sel][0]; el.scrollLeft = r[sel][1]; }
+    });
   }
 
   /* 類別格只顯示完整的整排，不切一半：
@@ -348,7 +396,13 @@ var Entry = (function () {
       if (t.hasAttribute('data-managecats')) { Manage.categorySheet(repaint); return; }
       if (t.hasAttribute('data-newcat')) { Manage.newCategorySheet(st.type, function (id) { st.categoryId = id; repaint(); }); return; }
       if (t.dataset.date) { st.date = t.dataset.date; repaint(); return; }
-      if (t.dataset.pay) { st.paymentMethodId = t.dataset.pay; repaint(); return; }
+      if (t.dataset.pay) {
+        st.paymentMethodId = t.dataset.pay;
+        UI.haptic(8);
+        var cells = root.querySelectorAll('[data-pay]');
+        for (var i = 0; i < cells.length; i++) cells[i].classList.toggle('on', cells[i].dataset.pay === st.paymentMethodId);
+        return;
+      }
       if (t.hasAttribute('data-toggle-more')) {
         st.showMore = !st.showMore; repaint();
         if (st.showMore) {                       /* 展開後自動捲到日期／付款那一區 */

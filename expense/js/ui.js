@@ -57,12 +57,25 @@ var UI = (function () {
       body: function () { return inner.querySelector('.sheet-body'); }
     };
     api._onClose = cfg.onClose;
+    /* 有填到一半的內容時，點旁邊、按 ✕ 或返回都先問一下，不會一下就整個不見 */
+    api.requestClose = function () {
+      if (api._asking) return;
+      if (cfg.confirmClose && cfg.confirmClose()) {
+        api._asking = true;
+        confirm({
+          emoji: '✋', title: cfg.confirmTitle || '這筆還沒存，要放棄嗎？',
+          text: cfg.confirmText || '', okText: '放棄', cancelText: '繼續記', danger: true
+        }).then(function (ok) { api._asking = false; if (ok) api.close(); });
+        return;
+      }
+      api.close();
+    };
     sheetStack.push(api);
 
     mask.addEventListener('click', function (e) {
-      if (e.target === mask && cfg.dismissible !== false) api.close();
+      if (e.target === mask && cfg.dismissible !== false) { api.requestClose(); return; }
       var c = e.target.closest && e.target.closest('[data-sheet-close]');
-      if (c) api.close();
+      if (c && c.closest('.sheet') === inner) api.requestClose();
     });
     if (cfg.onMount) cfg.onMount(api);
     return api;
@@ -79,7 +92,7 @@ var UI = (function () {
   }
 
   function closeTop() {
-    if (sheetStack.length) sheetStack[sheetStack.length - 1].close();
+    if (sheetStack.length) sheetStack[sheetStack.length - 1].requestClose();
     return sheetStack.length > 0;
   }
   function hasSheet() { return sheetStack.length > 0; }

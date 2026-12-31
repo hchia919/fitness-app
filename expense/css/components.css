@@ -438,3 +438,175 @@ textarea.input { resize:none; }
 }
 /* 記一筆面板內點擊不要觸發雙擊放大、也不要有灰色閃一下 */
 .flexsheet button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+
+/* ═══ 記一筆 v2：清楚的順序、完整的字、好按的大小 ═══════════════ */
+.flexsheet .sheet-h { margin-bottom: 10px; }
+.ent-head { display: flex; align-items: center; gap: 10px; }
+.ent-seg { margin-left: auto; width: 136px; flex: 0 0 auto; }
+.ent-seg button { padding: 6px 0; font-size: 13px; }
+.ent-seg button[data-type="income"].on { color: var(--mint); }
+.ent-del { font-size: 16px; }
+
+.ent-card {
+  flex: 0 0 auto;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 20px; padding: 12px 14px 12px; box-shadow: var(--sh-1);
+}
+.ent-row { display: flex; align-items: center; gap: 11px; }
+.ent-badge {
+  width: 44px; height: 44px; border-radius: 14px; flex: 0 0 auto;
+  display: grid; place-items: center; font-size: 23px;
+}
+.ent-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ent-cname { font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ent-sname { font-size: 12px; font-weight: 700; color: var(--text-2); }
+.ent-card .amount-display { justify-content: flex-end; min-height: 0; padding: 0; gap: 4px; flex: 0 1 auto; }
+.ent-card .amount-display .cur { font-size: 15px; }
+.ent-card .amount-display .v { font-size: clamp(30px, 4.8vh, 38px); letter-spacing: -1px; }
+.ent-card.income .amount-display .v:not(.zero) { color: var(--mint); }
+.ent-card .amount-expr { text-align: right; min-height: 0; }
+.ent-card .amount-expr:empty { display: none; }
+.ent-fx { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 6px; font-size: 12.5px; font-weight: 700; color: var(--text-2); }
+.ent-rate {
+  width: 78px; padding: 5px 8px; border-radius: 10px; border: 1px solid var(--line-2);
+  background: var(--bg-soft); color: var(--text); font-size: 16px; font-weight: 700; text-align: right;
+}
+.ent-fxv { color: var(--text-3); }
+.ent-hint { text-align: right; font-size: 11.5px; color: var(--yellow); font-weight: 700; margin-top: 3px; }
+.ent-note {
+  display: block; width: 100%; margin-top: 10px; padding: 9px 12px;
+  border-radius: 12px; border: 0; background: var(--bg-soft); color: var(--text);
+  font-size: 16px; font-weight: 600; font-family: inherit;
+}
+.ent-note::placeholder { color: var(--text-3); font-weight: 600; font-size: 14px; }
+
+.flexsheet .entry-scroll { margin-top: 10px; }
+.flexsheet .quick { padding: 0 0 8px; }
+.flexsheet .quickpill { padding: 6px 11px; font-size: 12.5px; }
+
+.flexsheet .catgrid { gap: 6px; }
+.flexsheet .catcell {
+  padding: 7px 2px 6px; border-radius: 14px; border: 1.5px solid transparent; background: transparent;
+}
+.flexsheet .catcell .e { font-size: 23px; height: 28px; display: grid; place-items: center; }
+.flexsheet .catcell .n { font-size: 11.5px; color: var(--text-2); }
+.flexsheet .catcell.on { border-color: var(--cc, var(--primary)); }
+.flexsheet .catcell.on .n { color: var(--text); font-weight: 800; }
+.flexsheet .catcell.ghost .e { font-size: 18px; color: var(--text-3); font-weight: 700; }
+.flexsheet .catcell.ghost .n { color: var(--text-3); }
+
+.flexsheet .entry-foot { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 8px; }
+.flexsheet .subrow { padding: 0 0 2px; min-height: 34px; gap: 6px; }
+.flexsheet .subrow .chip { background: transparent; border: 1.5px solid var(--line-2); color: var(--text-2); padding: 6px 13px; font-size: 13px; }
+.flexsheet .subrow .chip.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-2); }
+.flexsheet .subrow .chip.subadd { border-style: dashed; color: var(--text-3); }
+
+.flexsheet .payrow { gap: 6px; margin-top: 6px; }
+.flexsheet .paycell {
+  flex-direction: column; gap: 2px; min-height: 50px; padding: 5px 2px;
+  background: var(--card); border: 1.5px solid var(--line); border-radius: 14px;
+  font-size: 11.5px; color: var(--text-2);
+}
+.flexsheet .paycell .e { font-size: 18px; line-height: 1.1; }
+.flexsheet .paycell .n { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flexsheet .paycell.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-2); }
+
+.metarow { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.mspace { flex: 1; }
+.mchip {
+  position: relative; display: inline-flex; align-items: center; gap: 4px;
+  padding: 7px 12px; border-radius: var(--r-pill); white-space: nowrap;
+  background: var(--card); border: 1.5px solid var(--line); color: var(--text-2);
+  font-size: 13px; font-weight: 700;
+}
+.mchip.on { background: var(--primary-soft); border-color: var(--primary); color: var(--primary-2); }
+.mchip.pick input, .mchip.pick select {
+  position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px;
+  -webkit-appearance: none; appearance: none; border: 0; background: transparent;
+}
+
+.flexsheet .keypad { gap: 7px; margin-top: 10px; }
+.flexsheet .key { height: clamp(44px, 5.9vh, 50px); background: var(--card); border: 1px solid var(--line); box-shadow: none; }
+.flexsheet .key.op { background: var(--bg-soft); border-color: transparent; }
+.flexsheet .key.go { border: 0; font-size: 16px; }
+.flexsheet .key.go:disabled { opacity: .55; }
+
+@media (max-height: 740px) {
+  .flexsheet .paycell { min-height: 44px; }
+  .ent-card { padding: 10px 12px; }
+  .ent-note { margin-top: 8px; padding: 7px 11px; }
+}
+.flexsheet .key.go {
+  background: linear-gradient(140deg,#FFA07F,var(--primary-2)); color: #fff;
+  grid-row: span 2; height: auto; box-shadow: var(--sh-fab);
+}
+/* 矮螢幕（iPhone SE、mini）：面板拉到接近全高、按鍵和付款再緊一點，類別至少看得到兩排 */
+@media (max-height: 740px) {
+  .sheet.flexsheet { max-height: calc(100vh - 10px); max-height: calc(100dvh - 10px); }
+  .flexsheet .key { height: 40px; font-size: 19px; }
+  .flexsheet .keypad { gap: 5px; margin-top: 8px; }
+  .flexsheet .paycell { min-height: 42px; padding: 3px 2px; }
+  .flexsheet .paycell .e { font-size: 16px; }
+  .flexsheet .payrow.many { display: flex; overflow-x: auto; scrollbar-width: none; }
+  .flexsheet .payrow.many::-webkit-scrollbar { display: none; }
+  .flexsheet .payrow.many .paycell { flex: 0 0 66px; }
+  .flexsheet .metarow { margin-top: 6px; }
+  .flexsheet .mchip { padding: 5px 11px; }
+  .flexsheet .sheet-h { margin-bottom: 6px; }
+  .ent-badge { width: 38px; height: 38px; font-size: 20px; }
+  .flexsheet .entry-scroll { margin-top: 8px; }
+}
+@media (max-height: 740px) {
+  .flexsheet .entry-scroll { display: flex; flex-direction: column; }
+  .flexsheet .entry-scroll > .catgrid { flex: 0 0 auto; }
+  .flexsheet .entry-scroll > .quick { order: 2; padding: 8px 0 2px; flex: 0 0 auto; }
+  .flexsheet .key { height: 38px; }
+  .flexsheet .paycell { min-height: 40px; }
+  .flexsheet .subrow { min-height: 30px; }
+  .flexsheet .subrow .chip { padding: 5px 12px; }
+  .flexsheet .mchip { padding: 4px 11px; }
+  .flexsheet .sheet-h { margin-bottom: 4px; }
+  .flexsheet .grab { margin: 2px auto 6px; }
+  .ent-card { padding: 9px 12px; }
+  .ent-note { margin-top: 7px; padding: 6px 11px; }
+}
+/* ── 記一筆 v2 質感 ── */
+.ent-title { font-size: 18px; font-weight: 800; letter-spacing: .3px; }
+.ent-card { border: 1px solid color-mix(in srgb, var(--cc, #ccc) 28%, var(--line)); }
+.ent-badge { box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
+.ent-cname { font-size: 16px; }
+.ent-card .amount-display .v { font-variant-numeric: tabular-nums; }
+.ent-note { background: color-mix(in srgb, var(--bg-soft) 80%, transparent); }
+
+.flexsheet .catgrid { overflow-y: auto; scrollbar-width: none; }
+.flexsheet .catgrid::-webkit-scrollbar { display: none; }
+.flexsheet .catcell { border: 0; padding: 4px 0 2px; gap: 4px; background: transparent !important; }
+.flexsheet .catcell .e {
+  width: 46px; height: 46px; border-radius: 16px; font-size: 24px;
+  display: grid; place-items: center; transition: transform .15s var(--ease), box-shadow .15s var(--ease);
+}
+.flexsheet .catcell.on .e { box-shadow: 0 0 0 2.5px var(--cc), 0 4px 12px color-mix(in srgb, var(--cc) 35%, transparent); transform: translateY(-1px); }
+.flexsheet .catcell.on .n { color: var(--text); font-weight: 800; }
+.flexsheet .catcell.ghost .e { background: transparent; border: 1.5px dashed var(--line-2); box-sizing: border-box; }
+
+.flexsheet .paycell { box-shadow: 0 1px 0 rgba(0,0,0,.03); }
+.flexsheet .paycell.on {
+  background: linear-gradient(160deg, var(--primary-soft), color-mix(in srgb, var(--primary-soft) 60%, var(--card)));
+  box-shadow: 0 3px 10px rgba(255,112,67,.18);
+}
+.flexsheet .key { font-weight: 700; }
+.flexsheet .key.go { flex-direction: column; gap: 2px; font-size: 16px; }
+.flexsheet .key.go .gi { font-size: 20px; line-height: 1; }
+.flexsheet .key.go:disabled { opacity: 1; background: var(--bg-soft); color: var(--text-3); box-shadow: none; }
+@media (max-height: 740px) {
+  .flexsheet .catcell .e { width: 40px; height: 40px; border-radius: 14px; font-size: 21px; }
+}
+@media (max-height: 900px) {
+  .flexsheet .catcell .e { width: 42px; height: 42px; border-radius: 15px; font-size: 22px; }
+  .flexsheet .key { height: clamp(40px, 5.3vh, 46px); }
+  .ent-card { padding: 10px 13px; }
+  .ent-note { margin-top: 8px; padding: 7px 12px; }
+}
+@media (max-height: 700px) {
+  .flexsheet .entry-scroll > .quick { display: none; }
+}

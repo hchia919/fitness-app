@@ -42,7 +42,7 @@ var Entry = (function () {
     }
     api = UI.sheet({
       flex: true,
-      title: st.editId ? '編輯這筆' : '記一筆',
+      title: titleHTML(),
       body: render(),
       onMount: function (a) { bind(a); attachLongPress(a); fit(a.el); },
       onClose: function () { st = null; api = null; lp = null; lpSub = null; },
@@ -122,100 +122,104 @@ var Entry = (function () {
   }
 
   /* ---------- 畫面 ---------- */
+  /* 標題列：記一筆／編輯這筆 + 支出收入切換（+ 編輯時的刪除） */
+  function titleHTML() {
+    return '<div class="ent-head"><span class="ent-title">' + (st.editId ? '✏️ 編輯這筆' : '🐷 記一筆') + '</span>' +
+      '<div class="seg ent-seg">' +
+      '<button data-type="expense" class="' + (st.type === 'expense' ? 'on' : '') + '">支出</button>' +
+      '<button data-type="income" class="' + (st.type === 'income' ? 'on' : '') + '">收入</button></div>' +
+      (st.editId ? '<button class="iconbtn ent-del" data-del aria-label="刪除這筆">🗑</button>' : '') +
+      '</div>';
+  }
+
   function render() {
     var cats = sortedCats(st.type);
     var pays = Repo.pays();
     var combos = st.editId ? [] : Q.quickCombos(3, st.type);
     var v = value();
+    var c = st.categoryId ? Repo.cat(st.categoryId) : null;
+    var sb = (st.categoryId && st.subId) ? Repo.sub(st.categoryId, st.subId) : null;
+    var foreign = FX.isForeign(st.currency);
+    var h = '';
 
-    var h = '<div class="entry-scroll">';
+    /* ── 上方金額卡：選了什麼、多少錢、備註，一眼看完 ── */
+    var cc = c ? c.color : '#BDBDBD';
+    h += '<div class="ent-card' + (st.type === 'income' ? ' income' : '') + '" style="--cc:' + cc +
+      ';background:linear-gradient(135deg,' + U.tint(cc, .28) + ' 0%,' + U.tint(cc, .06) + ' 55%,var(--card) 100%)">' +
+      '<div class="ent-row">' +
+      '<span class="ent-badge" style="background:' + U.tint(cc, .3) + '">' + (c ? c.emoji : '🏷️') + '</span>' +
+      '<span class="ent-what"><span class="ent-cname">' + U.esc(c ? c.name : '選類別') + '</span>' +
+      (sb ? '<span class="ent-sname">' + U.esc(sb.name) + '</span>' : '') + '</span>' +
+      '<span class="amount-display"><span class="cur">' + (foreign ? st.currency : '$') + '</span>' +
+      '<span class="v num ' + (v ? '' : 'zero') + '" data-amt>' + U.money(v, { bare: true }) + '</span></span>' +
+      '</div>' +
+      '<div class="amount-expr num" data-expr>' + exprText() + '</div>' +
+      (foreign
+        ? '<div class="ent-fx"><span>1 ' + st.currency + ' =</span>' +
+          '<input class="ent-rate num" data-rate data-keep="entry-rate" type="number" inputmode="decimal" step="any" min="0" value="' + st.rate + '">' +
+          '<span>台幣</span><span class="ent-fxv num" data-fxline>' + fxLine() + '</span></div>' +
+          (FX.rateIsSaved(st.currency) ? '' : '<div class="ent-hint">預估匯率，請改成實際匯率</div>')
+        : '') +
+      '<input class="ent-note" data-note data-keep="entry-note" placeholder="📝 加備註（例：星巴克、小七早餐）" value="' + U.esc(st.note) + '">' +
+      '</div>';
 
-    /* 快速組合：1 次觸碰完成 */
+    /* ── 中間可捲動：常用、類別、細項 ── */
+    h += '<div class="entry-scroll">';
     if (combos.length) {
       st._combos = combos;
       h += '<div class="quick">' + combos.map(function (t, i) {
-        var c = Repo.cat(t.categoryId);
+        var qc = Repo.cat(t.categoryId);
         return '<button class="quickpill" data-combo="' + i + '">' +
-          '<span class="e">' + c.emoji + '</span>' +
-          '<span>' + U.esc(t.note || Repo.subName(t) || c.name) + '</span>' +
+          '<span class="e">' + qc.emoji + '</span>' +
+          '<span>' + U.esc(t.note || Repo.subName(t) || qc.name) + '</span>' +
           '<span class="a">' + U.money(t.amount) + '</span></button>';
       }).join('') + '</div>';
     }
-
-    /* 收支切換 */
-    h += '<div class="seg" style="margin-bottom:6px">' +
-      '<button data-type="expense" class="' + (st.type === 'expense' ? 'on' : '') + '">支出</button>' +
-      '<button data-type="income" class="' + (st.type === 'income' ? 'on' : '') + '">收入</button></div>';
-
-    /* 金額 */
-    var foreign = FX.isForeign(st.currency);
-    h += '<div class="amount-display"><span class="cur">' + (foreign ? FX.info(st.currency).flag + ' ' + st.currency : '$') + '</span>' +
-      '<span class="v num ' + (v ? '' : 'zero') + '" data-amt>' + U.money(v, { bare: true }) + '</span></div>' +
-      '<div class="amount-expr num" data-expr>' + exprText() + '</div>' +
-      (foreign ? '<div class="amount-expr num" data-fxline style="color:var(--text-2)">' + fxLine() + '</div>' : '');
-
-    /* 類別 */
-    h += '<div class="catgrid" style="margin:8px 0 2px;max-height:172px;overflow-y:auto;scroll-snap-type:y proximity">' +
-      cats.map(function (c) {
-        return '<button class="catcell ' + (c.id === st.categoryId ? 'on' : '') + '" data-cat="' + c.id + '">' +
-          '<span class="e">' + c.emoji + '</span><span class="n">' + U.esc(c.name) + '</span></button>';
+    h += '<div class="catgrid">' +
+      cats.map(function (x) {
+        var on = x.id === st.categoryId;
+        return '<button class="catcell' + (on ? ' on' : '') + '" data-cat="' + x.id + '" style="--cc:' + x.color + '">' +
+          '<span class="e" style="background:' + U.tint(x.color, on ? .38 : .16) + '">' + x.emoji + '</span>' +
+          '<span class="n">' + U.esc(x.name) + '</span></button>';
       }).join('') +
-      '<button class="catcell" data-newcat><span class="e">➕</span><span class="n">新類別</span></button>' +
-      '<button class="catcell" data-managecats><span class="e">✏️</span><span class="n">管理</span></button>' +
+      '<button class="catcell ghost" data-newcat><span class="e">＋</span><span class="n">新類別</span></button>' +
+      '<button class="catcell ghost" data-managecats><span class="e">✎</span><span class="n">管理</span></button>' +
       '</div>';
+    h += '</div>';
 
-    /* 日期／付款／備註（可選，不擋路） */
-    h += '<div class="entry-extra">';
-    if (st.showMore) {
-      h += '<div style="margin-top:6px">' +
-        '<div class="chips" style="margin-bottom:7px">' +
-        '<button class="chip ' + (st.date === U.today() ? 'on' : '') + '" data-date="' + U.today() + '">今天</button>' +
-        '<button class="chip ' + (st.date === U.addDays(U.today(), -1) ? 'on' : '') + '" data-date="' + U.addDays(U.today(), -1) + '">昨天</button>' +
-        '<button class="chip ' + (st.date === U.addDays(U.today(), -2) ? 'on' : '') + '" data-date="' + U.addDays(U.today(), -2) + '">前天</button>' +
-        '<input class="chip" type="date" data-datepick value="' + st.date + '" style="padding:5px 10px">' +
-        '</div>' +
-        '<div class="chips" style="margin-bottom:7px;align-items:center">' +
-        '<select class="chip" data-cur style="padding:5px 10px">' +
-        FX.LIST.map(function (c) {
-          return '<option value="' + c.code + '"' + (c.code === st.currency ? ' selected' : '') + '>' +
-            c.flag + ' ' + c.code + ' ' + c.name + '</option>';
-        }).join('') + '</select>' +
-        (FX.isForeign(st.currency)
-          ? '<span class="tiny faint">1 ' + st.currency + ' =</span>' +
-            '<input class="chip" data-rate data-keep="entry-rate" type="number" inputmode="decimal" step="any" min="0" value="' + st.rate + '" style="width:92px;padding:5px 10px">' +
-            '<span class="tiny faint">台幣' + (FX.rateIsSaved(st.currency) ? '' : '（預估，請改成實際匯率）') + '</span>'
-          : '') +
-        '</div>' +
-        '<input class="input" data-note data-keep="entry-note" placeholder="備註（例：星巴克、小七早餐）" value="' + U.esc(st.note) + '">' +
-        '</div>';
-    }
-
-
-    h += '</div></div><div class="entry-foot">';
-
-    /* 細項（可略過）：選了類別之後才有意義，一次觸碰就選好 */
+    /* ── 下方固定：細項、付款、日期幣別、鍵盤 ── */
+    h += '<div class="entry-foot">';
     h += subRow();
-
-    /* 付款方式：固定在鍵盤上方，全部攤開，一眼看到、點一下就選好 */
     h += payRow(pays);
-
-    h += '<button class="chip" data-toggle-more style="width:100%;text-align:center;margin:3px 0 0;background:transparent;color:var(--text-3)">' +
-      (st.showMore ? '收合 ▴' : '📅 ' + U.fmtDate(st.date) +
-        (FX.isForeign(st.currency) ? ' · ' + st.currency : '') + ' · ' + (st.note ? U.esc(st.note) : '日期、備註、幣別') + '  ▾') + '</button>';
-
-    /* 數字鍵盤固定在下方，永遠看得到「完成」 */
+    h += metaRow();
     h += '<div class="keypad">' +
       key('7') + key('8') + key('9') + opKey('del', '⌫') +
       key('4') + key('5') + key('6') + opKey('plus', '＋') +
       key('1') + key('2') + key('3') +
-      '<button class="key go" data-go ' + (v > 0 && st.categoryId ? '' : 'disabled') + '>' + (st.editId ? '儲存' : '完成') + '</button>' +
+      '<button class="key go" data-go ' + (v > 0 && st.categoryId ? '' : 'disabled') + '><span class="gi">✓</span>' + (st.editId ? '儲存' : '完成') + '</button>' +
       key('0') + key('00') + key('.') +
       '</div>';
-
-    if (st.editId) {
-      h += '<button class="btn danger block" style="margin-top:10px" data-del>🗑 刪除這筆</button>';
-    }
     return h + '</div>';
+  }
+
+  /* 日期與幣別：常用的直接一按，其他日期／幣別點了跳出手機內建選單 */
+  function metaRow() {
+    var t = U.today(), y = U.addDays(t, -1);
+    var other = st.date !== t && st.date !== y;
+    var ci = FX.info(st.currency);
+    return '<div class="metarow">' +
+      '<button class="mchip' + (st.date === t ? ' on' : '') + '" data-date="' + t + '">今天</button>' +
+      '<button class="mchip' + (st.date === y ? ' on' : '') + '" data-date="' + y + '">昨天</button>' +
+      '<label class="mchip pick' + (other ? ' on' : '') + '">📅 ' + (other ? U.fmtDate(st.date) : '其他日期') +
+      '<input type="date" data-datepick value="' + st.date + '" aria-label="選日期"></label>' +
+      '<span class="mspace"></span>' +
+      '<label class="mchip pick' + (FX.isForeign(st.currency) ? ' on' : '') + '">' + ci.flag + ' ' + st.currency + ' ▾' +
+      '<select data-cur aria-label="幣別">' +
+      FX.LIST.map(function (x) {
+        return '<option value="' + x.code + '"' + (x.code === st.currency ? ' selected' : '') + '>' +
+          x.flag + ' ' + x.code + ' ' + x.name + '</option>';
+      }).join('') + '</select></label>' +
+      '</div>';
   }
   function payRow(pays) {
     /* 編輯舊紀錄時，原本用的付款方式若已封存，也要看得到 */
@@ -224,7 +228,7 @@ var Entry = (function () {
       if (cur) pays = pays.concat([cur]);
     }
     var cols = Math.min(5, Math.max(3, pays.length));
-    return '<div class="payrow" style="grid-template-columns:repeat(' + cols + ',1fr)">' +
+    return '<div class="payrow' + (pays.length > 5 ? ' many' : '') + '" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' +
       pays.map(function (p) {
         return '<button class="paycell' + (p.id === st.paymentMethodId ? ' on' : '') + '" data-pay="' + p.id + '">' +
           '<span class="e">' + p.emoji + '</span><span class="n">' + U.esc(p.name) + '</span></button>';
@@ -240,16 +244,15 @@ var Entry = (function () {
     var c = st.categoryId ? Repo.cat(st.categoryId) : null;
     var h = '<div class="subrow">';
     if (!subs.length) {
-      h += '<button class="chip subadd" data-newsub>＋ 幫「' + U.esc(c ? c.name : '') + '」加細項</button>';
+      h += '<button class="chip subadd" data-newsub>＋ 幫「' + U.esc(c ? c.name : '') + '」加細項（可略過）</button>';
     } else {
       h += subs.map(function (sb) {
         return '<button class="chip ' + (sb.id === st.subId ? 'on' : '') + '" data-sub="' + sb.id + '">' +
           U.esc(sb.name) + '</button>';
       }).join('');
-      /* ＋ 和 ✏️ 釘在右邊，細項再多也不會被捲出畫面 */
-      h += '<div class="subrow-actions">' +
-        '<button class="chip subadd" data-newsub>＋</button>' +
-        '<button class="chip subadd" data-managesubs title="管理細項">✏️</button></div>';
+      /* ＋ 和 ✎ 接在最後面，不再蓋住細項 */
+      h += '<button class="chip subadd" data-newsub aria-label="新增細項">＋</button>' +
+        '<button class="chip subadd" data-managesubs aria-label="管理細項">✎</button>';
     }
     return h + '</div>';
   }
@@ -291,6 +294,7 @@ var Entry = (function () {
     if (st.subId && !Repo.sub(st.categoryId, st.subId)) st.subId = null;
     var snap = UI.captureFocus();
     var pos = scrollPos();
+    api.setTitle(titleHTML());
     api.setBody(render());
     bind(api);
     fit();
@@ -343,6 +347,9 @@ var Entry = (function () {
     /* 第二道保險：上面是用「理論可用高度」算的，若實際捲動區更矮
        （細項列展開、小螢幕…），再依實際高度收到整排，絕不切一半 */
     var others = scroll.scrollHeight - grid.getBoundingClientRect().height;
+    /* 矮螢幕把「常用」排到類別下面（要捲才看到），不佔類別的位置 */
+    var q = scroll.querySelector('.quick');
+    if (q && getComputedStyle(q).order === '2') others -= q.getBoundingClientRect().height;
     var realRows = Math.floor((scroll.clientHeight - others + gap) / rowH);
     if (realRows >= 1 && realRows < rows) {
       grid.style.maxHeight = (realRows * rowH - gap) + 'px';
